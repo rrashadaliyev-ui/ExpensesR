@@ -417,9 +417,12 @@
      * settings.defaultBudget       amountMinor | null           – applies to every month from defaultBudgetFrom onwards
      * settings.defaultBudgetFrom   "YYYY-MM"                    – first month the default applies to
      *   (so past months that never had a budget don't show fake "savings")
+     * settings.noBudgetMonths      ["YYYY-MM"]                  – months removed from the budget/savings
+     *   (needed because the default budget would otherwise still apply to them)
      */
     budgetFor(month) {
       const s = this.settings;
+      if ((s.noBudgetMonths || []).includes(month)) return null;
       const one = s.monthlyBudgets && s.monthlyBudgets[month];
       if (one != null) return one;
       if (s.defaultBudget && s.defaultBudgetFrom && month >= s.defaultBudgetFrom) return s.defaultBudget;
@@ -436,21 +439,38 @@
         minor = p.value;
       }
       const monthly = Object.assign({}, this.settings.monthlyBudgets || {});
+      let skipped = (this.settings.noBudgetMonths || []).slice();
       const patch = {};
       if (scope === 'onwards') {
-        // Keep earlier months exactly as they were by freezing their current budget.
+        // Keep earlier months exactly as they were by freezing their current budget (removed months stay removed).
         const oldFrom = this.settings.defaultBudgetFrom, oldDef = this.settings.defaultBudget;
         if (oldDef && oldFrom && oldFrom < month) {
-          for (let m = oldFrom; m < month; m = U.addMonths(m + '-01', 1).slice(0, 7)) if (monthly[m] == null) monthly[m] = oldDef;
+          for (let m = oldFrom; m < month; m = U.addMonths(m + '-01', 1).slice(0, 7)) if (monthly[m] == null && !skipped.includes(m)) monthly[m] = oldDef;
         }
         Object.keys(monthly).forEach(m => { if (m >= month) delete monthly[m]; });
+        skipped = skipped.filter(m => m < month);
         patch.defaultBudget = minor;
         patch.defaultBudgetFrom = minor ? month : null;
+      } else if (minor == null) {
+        // Remove this one month: drop its own budget and, if the "every month" budget covers it, skip it.
+        delete monthly[month];
+        const s = this.settings;
+        if (s.defaultBudget && s.defaultBudgetFrom && month >= s.defaultBudgetFrom && !skipped.includes(month)) skipped.push(month);
       } else {
-        if (minor == null) delete monthly[month]; else monthly[month] = minor;
+        monthly[month] = minor;
+        skipped = skipped.filter(m => m !== month);
       }
       patch.monthlyBudgets = monthly;
+      patch.noBudgetMonths = skipped;
       await this.saveSettings(patch);
+    },
+
+    // Savings row "Delete": the month no longer has a budget, so it drops out of the savings.
+    // Returns the previous values so the caller can offer Undo.
+    async removeBudgetMonth(month) {
+      const before = { monthlyBudgets: Object.assign({}, this.settings.monthlyBudgets || {}), noBudgetMonths: (this.settings.noBudgetMonths || []).slice() };
+      await this.setBudget(month, '', 'month');
+      return before;
     },
 
     /* ================= Quick-add favourites ================= *
@@ -532,6 +552,23 @@
       return rec;
     },
 
+    async updateDebtPayment(id, paymentId, amountInput, date) {
+      const d = this.debt(id);
+      if (!d) throw new Error('Record not found.');
+      const old = (d.payments || []).find(p => p.id === paymentId);
+      if (!old) throw new Error('Record not found.');
+      const p = U.parseAmount(amountInput);
+      if (!p.ok) throw new Error(p.error);
+      const leftWithout = this.debtLeft(d) + old.amountMinor;
+      if (p.value > leftWithout) throw new Error('Repayment is more than what is left (' + U.money(leftWithout) + ').');
+      if (!U.isValidDateStr(date)) throw new Error('Please choose a valid date.');
+      const rec = Object.assign({}, d, { payments: d.payments.map(x => (x.id === paymentId ? Object.assign({}, x, { amountMinor: p.value, date }) : x)), updatedAt: new Date().toISOString() });
+      await App.storage.put('debts', rec);
+      upsert(this.debts, rec);
+      this.emit('debts');
+      return rec;
+    },
+
     async removeDebtPayment(id, paymentId) {
       const d = this.debt(id);
       if (!d) return;
@@ -606,6 +643,15 @@
       // A top-up also raises the current value by the same amount (if a value was entered).
       const patch = { contributions: (v.contributions || []).concat([{ id: U.uid(), date, amountMinor: p.value }]), updatedAt: new Date().toISOString() };
       if (v.currentValueMinor != null) patch.currentValueMinor = v.currentValueMinor + p.value;
+      return this._putInvestment(Object.assign({}, v, patch));
+    },
+    async updateContribution(id, cid, amountInput, date) {
+      const v = this.investment(id); if (!v) throw new Error('Record not found.');
+      const old = (v.contributions || []).find(x => x.id === cid); if (!old) throw new Error('Record not found.');
+      const p = U.parseAmount(amountInput); if (!p.ok) throw new Error(p.error);
+      if (!U.isValidDateStr(date)) throw new Error('Please choose a valid date.');
+      const patch = { contributions: v.contributions.map(x => (x.id === cid ? Object.assign({}, x, { amountMinor: p.value, date }) : x)), updatedAt: new Date().toISOString() };
+      if (v.currentValueMinor != null) patch.currentValueMinor = Math.max(0, v.currentValueMinor + p.value - old.amountMinor);
       return this._putInvestment(Object.assign({}, v, patch));
     },
     async removeContribution(id, cid) {

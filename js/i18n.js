@@ -133,6 +133,11 @@
     'Stocks & funds': 'Səhmlər və fondlar', 'Bank deposit': 'Bank depoziti', 'Real estate': 'Daşınmaz əmlak', 'Gold & metals': 'Qızıl və metallar',
     'Crypto': 'Kripto', 'Business': 'Biznes', 'investments': 'investisiya',
     'Investments & one-time expenses': 'İnvestisiya və birdəfəlik xərclər',
+    // Edit / delete everywhere
+    'Remove from savings?': 'Qənaətdən silinsin?', 'Edit savings': 'Qənaəti redaktə et',
+    'The budget of this month is removed, so it no longer counts in savings. Expenses are not affected.': 'Bu ayın büdcəsi silinir və o, artıq qənaətdə sayılmır. Xərclərə toxunulmur.',
+    'Change either one – the other follows (savings = budget − spent). Only this month changes.': 'Birini dəyişin – digəri avtomatik hesablanır (qənaət = büdcə − xərc). Yalnız bu ay dəyişir.',
+    'Edit repayment': 'Qaytarmanı redaktə et', 'Edit top-up': 'Əlavə qoyuluşu redaktə et', 'Edit sale': 'Satışı redaktə et',
     // One-time expenses
     'One-time expenses': 'Birdəfəlik xərclər', 'Big, rare purchases – kept apart so your monthly spending stays realistic.': 'Böyük, nadir alışlar – aylıq xərcləriniz real görünsün deyə ayrıca saxlanılır.',
     '+ One-time expense': '+ Birdəfəlik xərc', 'New one-time expense': 'Yeni birdəfəlik xərc', 'Edit one-time expense': 'Birdəfəlik xərci redaktə et',

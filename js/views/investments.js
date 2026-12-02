@@ -41,6 +41,7 @@
     UI.$$('[data-edit]', root).forEach(b => b.addEventListener('click', () => investDialog(D.investment(b.dataset.edit))));
     UI.$$('[data-value]', root).forEach(b => b.addEventListener('click', () => valueDialog(b.dataset.value)));
     UI.$$('[data-topup]', root).forEach(b => b.addEventListener('click', () => topupDialog(b.dataset.topup)));
+    UI.$$('[data-edit-top]', root).forEach(b => b.addEventListener('click', () => { const [id, cid] = b.dataset.editTop.split('|'); topupDialog(id, cid); }));
     UI.$$('[data-sell]', root).forEach(b => b.addEventListener('click', () => sellDialog(b.dataset.sell)));
     UI.$$('[data-reopen]', root).forEach(b => b.addEventListener('click', async () => {
       if (await UI.confirm({ title: 'Reopen investment?', message: 'It becomes active again and the sale is removed.', okText: 'Reopen' })) {
@@ -87,9 +88,9 @@
         : (v.currentValueMinor != null ? '<span>Value updated ' + U.esc(U.fmtDate(v.valueDate)) + '</span>' : '<span>No value entered yet</span>')) + '</div>' +
       (v.note ? '<p class="muted small debt-note">' + U.esc(v.note) + '</p>' : '') +
       (tops.length ? '<ul class="pay-list"><li><span>' + U.esc(U.fmtDate(v.date)) + ' · <span>First amount</span></span><span>' + U.money(v.amountMinor) + '</span><span></span></li>' + tops.map(c =>
-        '<li><span>' + U.esc(U.fmtDate(c.date)) + ' · <span>Top-up</span></span><span>' + U.money(c.amountMinor) + '</span><button class="icon-btn sm danger" data-del-top="' + v.id + '|' + c.id + '" data-label="' + U.esc(U.fmtDate(c.date) + ' · ' + U.money(c.amountMinor)) + '" aria-label="Remove top-up">✕</button></li>').join('') + '</ul>' : '') +
+        '<li><span>' + U.esc(U.fmtDate(c.date)) + ' · <span>Top-up</span></span><span>' + U.money(c.amountMinor) + '</span><span class="row-btns"><button class="icon-btn sm" data-edit-top="' + v.id + '|' + c.id + '" title="Edit" aria-label="Edit">✎</button><button class="icon-btn sm danger" data-del-top="' + v.id + '|' + c.id + '" data-label="' + U.esc(U.fmtDate(c.date) + ' · ' + U.money(c.amountMinor)) + '" aria-label="Remove top-up">✕</button></span></li>').join('') + '</ul>' : '') +
       '<div class="cat-actions">' +
-      (v.soldDate ? '<button class="btn small ghost" data-reopen="' + v.id + '">Reopen</button>'
+      (v.soldDate ? '<button class="btn small ghost" data-sell="' + v.id + '">Edit sale</button><button class="btn small ghost" data-reopen="' + v.id + '">Reopen</button>'
         : '<button class="btn small primary" data-value="' + v.id + '">Update value</button><button class="btn small ghost" data-topup="' + v.id + '">+ Top-up</button><button class="btn small ghost" data-sell="' + v.id + '">Sell / close</button>') +
       '<span class="spacer"></span><button class="icon-btn" data-edit="' + v.id + '" title="Edit" aria-label="Edit">✎</button>' +
       '<button class="icon-btn danger" data-del="' + v.id + '" title="Delete" aria-label="Delete">🗑</button></div></article>';
@@ -140,21 +141,28 @@
       async body => { await D.setInvestmentValue(id, UI.$('#v-val', body).value); UI.toast('Value updated'); });
   }
 
-  function topupDialog(id) {
+  // cid given = edit that top-up, otherwise add a new one.
+  function topupDialog(id, cid) {
     const D = App.data, v = D.investment(id);
-    formModal('Add top-up', '<p>' + U.esc(v.name) + '</p><div class="row2">' + amountField('t-amt', 'Amount added', null) +
-      '<div class="field"><label for="t-date">Date</label><input id="t-date" type="date" value="' + U.today() + '"></div></div>' +
+    const c = cid ? (v.contributions || []).find(x => x.id === cid) : null;
+    formModal(c ? 'Edit top-up' : 'Add top-up', '<p>' + U.esc(v.name) + '</p><div class="row2">' + amountField('t-amt', 'Amount added', c ? c.amountMinor : null) +
+      '<div class="field"><label for="t-date">Date</label><input id="t-date" type="date" value="' + (c ? c.date : U.today()) + '"></div></div>' +
       '<p class="muted small">Money you added to this investment later.</p>',
-      async body => { await D.addContribution(id, UI.$('#t-amt', body).value, UI.$('#t-date', body).value); UI.toast('Top-up saved'); });
+      async body => {
+        if (c) await D.updateContribution(id, cid, UI.$('#t-amt', body).value, UI.$('#t-date', body).value);
+        else await D.addContribution(id, UI.$('#t-amt', body).value, UI.$('#t-date', body).value);
+        UI.toast('Top-up saved');
+      });
   }
 
+  // Also used to edit the sale of an already closed investment.
   function sellDialog(id) {
-    const D = App.data, v = D.investment(id);
-    formModal('Sell / close', '<p>' + U.esc(v.name) + ' · <span class="muted">Invested</span> <b>' + U.money(D.invested(v)) + '</b></p><div class="row2">' +
+    const D = App.data, v = D.investment(id), sold = !!v.soldDate;
+    formModal(sold ? 'Edit sale' : 'Sell / close', '<p>' + U.esc(v.name) + ' · <span class="muted">Invested</span> <b>' + U.money(D.invested(v)) + '</b></p><div class="row2">' +
       amountField('s-amt', 'Money received', D.investValue(v)) +
-      '<div class="field"><label for="s-date">Date</label><input id="s-date" type="date" value="' + U.today() + '"></div></div>' +
-      '<p class="muted small">The investment moves to “Closed” and its profit counts as realized.</p>',
-      async body => { await D.sellInvestment(id, { amount: UI.$('#s-amt', body).value, date: UI.$('#s-date', body).value }); UI.toast('Closed'); }, 'Close investment');
+      '<div class="field"><label for="s-date">Date</label><input id="s-date" type="date" value="' + (sold ? v.soldDate : U.today()) + '"></div></div>' +
+      (sold ? '' : '<p class="muted small">The investment moves to “Closed” and its profit counts as realized.</p>'),
+      async body => { await D.sellInvestment(id, { amount: UI.$('#s-amt', body).value, date: UI.$('#s-date', body).value }); UI.toast(sold ? 'Saved' : 'Closed'); }, sold ? 'Save' : 'Close investment');
   }
 
   App.views = App.views || {};
