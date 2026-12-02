@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   const UI = App.ui;
-  const ROUTES = ['dashboard', 'expenses', 'budget', 'debts', 'breakdown', 'reports', 'categories', 'settings'];
+  const ROUTES = ['dashboard', 'expenses', 'budget', 'onetime', 'investments', 'debts', 'breakdown', 'reports', 'categories', 'settings'];
   let current = null;
 
   function route() {
@@ -21,7 +21,9 @@
     const sameView = current === name;
     const y = window.scrollY;
     current = name;
-    UI.$$('.nav a, .tabbar a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#/' + name));
+    // Investments and one-time expenses are one section with one menu link (#/investments).
+    const navName = name === 'onetime' ? 'investments' : name;
+    UI.$$('.nav a, .tabbar a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#/' + navName));
     const more = document.querySelector('.tabbar [data-more]');
     if (more) more.classList.toggle('on', !['dashboard', 'expenses', 'budget'].includes(name));
     const t = App.i18n.t;

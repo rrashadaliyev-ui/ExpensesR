@@ -27,7 +27,7 @@
       '</div></section>' +
       '<section class="card"><h2>Backup & restore</h2>' +
       '<p class="muted">' + (App.storage.requiresAuth ? 'Your data is stored in: ' + U.esc(App.storage.name) + '. An extra backup file is still a good idea.' : 'Your data is stored in this browser on this device (' + U.esc(App.storage.name) + ').') + ' Download a backup regularly – for example into your OneDrive or Google Drive folder – and restore it on any device.</p>' +
-      '<div class="stat-line"><span><b>' + D.expenses.length + '</b> expenses</span><span><b>' + D.categories.filter(c => !c.parentId).length + '</b> categories</span><span><b>' + D.categories.filter(c => c.parentId).length + '</b> subcategories</span><span data-persist class="muted small"></span></div>' +
+      '<div class="stat-line"><span><b>' + D.expenses.length + '</b> expenses</span><span><b>' + D.categories.filter(c => !c.parentId).length + '</b> categories</span><span><b>' + D.categories.filter(c => c.parentId).length + '</b> subcategories</span><span><b>' + D.investments.length + '</b> investments</span><span><b>' + D.onetime.length + '</b> one-time expenses</span><span data-persist class="muted small"></span></div>' +
       '<div class="btn-row"><button class="btn primary" data-backup>Download backup (.json)</button><button class="btn ghost" data-restore>Restore from backup…</button><input type="file" accept=".json,application/json" data-restore-file hidden></div></section>' +
 
       '<section class="card"><h2>Import expenses</h2>' +
@@ -41,7 +41,7 @@
       '<section class="card"><h2>Sample data</h2><p class="muted">Add about 120 days of realistic sample expenses to explore the dashboard and reports. They are marked “Sample data” and can be removed in one click.</p>' +
       '<div class="btn-row"><button class="btn ghost" data-sample>Add sample data</button><button class="btn ghost" data-unsample' + (sampleCount ? '' : ' disabled') + '>Remove sample data (' + sampleCount + ')</button></div></section>' +
 
-      '<section class="card danger-zone"><h2>Danger zone</h2><p class="muted">Delete every expense and category and start again with the default categories.</p>' +
+      '<section class="card danger-zone"><h2>Danger zone</h2><p class="muted">Delete every expense, category, loan and investment and start again with the default categories.</p>' +
       '<button class="btn danger" data-clear>Delete all data…</button></section>' +
       '<p class="muted small center">Expense Manager · data schema v' + (s.schemaVersion || 1) + '</p>';
 
@@ -142,7 +142,9 @@
       '<ul class="delete-all-list">' +
       '<li><span>Expenses</span><b>' + D.expenses.length + '</b></li>' +
       '<li><span>Categories</span><b>' + D.categories.length + '</b></li>' +
-      '<li><span>Borrowed & Lent</span><b>' + (D.debts || []).length + '</b></li></ul>' +
+      '<li><span>Borrowed & Lent</span><b>' + (D.debts || []).length + '</b></li>' +
+      '<li><span>Investments</span><b>' + (D.investments || []).length + '</b></li>' +
+      '<li><span>One-time expenses</span><b>' + (D.onetime || []).length + '</b></li></ul>' +
       '<p class="muted small">Settings are kept, and the default categories are created again.</p>' +
       '<div class="delete-step"><b>Step 1 – Download a backup (recommended)</b>' +
       '<div class="btn-row"><button type="button" class="btn ghost" data-dl>Download backup (.json)</button><span class="muted small" data-dl-done hidden>✓ Backup downloaded</span></div></div>' +
@@ -179,7 +181,7 @@
     const body = UI.h('<form novalidate>' +
       '<p>' + U.esc(from) + ' → <b>' + U.esc(to) + '</b></p>' +
       '<label class="radio-card"><input type="radio" name="mode" value="convert" checked><span><b>Convert all amounts</b><br>' +
-      '<span class="muted small">Every expense, budget, loan and favourite is converted with the rate below. Each expense also keeps its original amount.</span>' +
+      '<span class="muted small">Every expense, budget, loan, investment and favourite is converted with the rate below. Each expense also keeps its original amount.</span>' +
       '<span class="fx-line conv-rate"><span>1 ' + U.esc(from) + ' =</span><input name="rate" inputmode="decimal" autocomplete="off" aria-label="Exchange rate"><span>' + U.esc(to) + '</span></span>' +
       '<span class="muted small fx-note"></span></span></label>' +
       '<label class="radio-card"><input type="radio" name="mode" value="label"><span><b>Only change the symbol</b><br>' +

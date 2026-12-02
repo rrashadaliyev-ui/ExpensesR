@@ -48,12 +48,22 @@
     ['Shopping', '🛍️', ['Clothes', 'Electronics', 'Personal Items']]
   ];
 
+  // Investment types and one-time expense types: [key, English label, icon]. Labels are translated by i18n.
+  const INVEST_KINDS = [['stocks', 'Stocks & funds', '📈'], ['deposit', 'Bank deposit', '🏦'], ['realestate', 'Real estate', '🏠'],
+    ['gold', 'Gold & metals', '🥇'], ['crypto', 'Crypto', '🪙'], ['business', 'Business', '💼'], ['other', 'Other', '📦']];
+  const ONETIME_KINDS = [['home', 'Home & repair', '🔨'], ['furniture', 'Furniture & appliances', '🛋️'], ['electronics', 'Electronics', '💻'],
+    ['vehicle', 'Vehicle', '🚗'], ['medical', 'Medical', '🏥'], ['education', 'Education', '🎓'], ['travel', 'Travel', '✈️'],
+    ['events', 'Wedding & events', '🎉'], ['gifts', 'Gifts', '🎁'], ['fees', 'Documents & fees', '📄'], ['other', 'Other', '📦']];
+
   const listeners = [];
   const D = {
     PAYMENT_METHODS, PALETTE, ICONS,
     expenses: [],
     categories: [],
     debts: [],
+    investments: [],
+    onetime: [],
+    INVEST_KINDS, ONETIME_KINDS,
     settings: Object.assign({}, DEFAULT_SETTINGS),
     catById: new Map(),
 
@@ -62,12 +72,15 @@
 
     async load() {
       await App.storage.init();
-      const [expenses, categories, settings, debts] = await Promise.all([
-        App.storage.getAll('expenses'), App.storage.getAll('categories'), App.storage.getAll('settings'), App.storage.getAll('debts')
+      const [expenses, categories, settings, debts, investments, onetime] = await Promise.all([
+        App.storage.getAll('expenses'), App.storage.getAll('categories'), App.storage.getAll('settings'), App.storage.getAll('debts'),
+        App.storage.getAll('investments'), App.storage.getAll('onetime')
       ]);
       this.expenses = expenses;
       this.categories = categories;
       this.debts = debts;
+      this.investments = investments;
+      this.onetime = onetime;
       this.settings = Object.assign({}, DEFAULT_SETTINGS, settings.find(s => s.id === 'app') || {});
       this.reindex();
       if (!settings.length && !categories.length && !expenses.length) {
@@ -79,14 +92,16 @@
 
     // Re-read everything from storage (used to pick up changes made on another device).
     async reload() {
-      const [expenses, categories, settings, debts] = await Promise.all([
-        App.storage.getAll('expenses'), App.storage.getAll('categories'), App.storage.getAll('settings'), App.storage.getAll('debts')
+      const [expenses, categories, settings, debts, investments, onetime] = await Promise.all([
+        App.storage.getAll('expenses'), App.storage.getAll('categories'), App.storage.getAll('settings'), App.storage.getAll('debts'),
+        App.storage.getAll('investments'), App.storage.getAll('onetime')
       ]);
       const sig = l => l.length + ':' + l.reduce((m, r) => (r.updatedAt || '') > m ? r.updatedAt : m, '');
       const newSettings = Object.assign({}, DEFAULT_SETTINGS, settings.find(s => s.id === 'app') || {});
       const changed = sig(expenses) !== sig(this.expenses) || sig(categories) !== sig(this.categories) ||
-        sig(debts) !== sig(this.debts) || JSON.stringify(newSettings) !== JSON.stringify(this.settings);
-      this.expenses = expenses; this.categories = categories; this.debts = debts;
+        sig(debts) !== sig(this.debts) || sig(investments) !== sig(this.investments) || sig(onetime) !== sig(this.onetime) ||
+        JSON.stringify(newSettings) !== JSON.stringify(this.settings);
+      this.expenses = expenses; this.categories = categories; this.debts = debts; this.investments = investments; this.onetime = onetime;
       this.settings = newSettings;
       this.reindex();
       if (changed) this.emit('sync');
@@ -337,8 +352,14 @@
       const monthly = Object.fromEntries(Object.entries(s.monthlyBudgets || {}).map(([k, v]) => [k, conv(v)]));
       const favourites = (s.favourites || []).map(f => Object.assign({}, f, { amountMinor: conv(f.amountMinor) }));
       await App.storage.putMany('expenses', exps);
+      const investments = this.investments.map(v => Object.assign({}, v, { amountMinor: conv(v.amountMinor), updatedAt: now,
+        currentValueMinor: v.currentValueMinor == null ? null : conv(v.currentValueMinor), soldMinor: v.soldMinor == null ? null : conv(v.soldMinor),
+        contributions: (v.contributions || []).map(c => Object.assign({}, c, { amountMinor: conv(c.amountMinor) })) }));
+      const onetime = this.onetime.map(o => Object.assign({}, o, { amountMinor: conv(o.amountMinor), updatedAt: now }));
       await App.storage.putMany('debts', debts);
-      this.expenses = exps; this.debts = debts;
+      await App.storage.putMany('investments', investments);
+      await App.storage.putMany('onetime', onetime);
+      this.expenses = exps; this.debts = debts; this.investments = investments; this.onetime = onetime;
       await this.saveSettings({ currency: newCur, monthlyBudgets: monthly, defaultBudget: s.defaultBudget ? conv(s.defaultBudget) : s.defaultBudget, favourites });
       this.emit('restore');
     },
@@ -526,12 +547,131 @@
       this.emit('debts');
     },
 
+    /* ================= Investments ================= *
+     * Investment { id, name, kind (INVEST_KINDS key), date, amountMinor (first amount put in),
+     *   contributions: [{ id, date, amountMinor }] (later top-ups),
+     *   currentValueMinor|null + valueDate|null (what it is worth now, updated by hand),
+     *   soldDate|null + soldMinor|null (closed: money taken out), note, createdAt, updatedAt }
+     * invested = amount + top-ups; value = sold amount, else current value, else invested; profit = value − invested.
+     * Kept separate from expenses: investing is not spending.
+     */
+    investment(id) { return this.investments.find(v => v.id === id) || null; },
+    invested(v) { return v.amountMinor + (v.contributions || []).reduce((s, c) => s + c.amountMinor, 0); },
+    investValue(v) { return v.soldDate ? v.soldMinor : (v.currentValueMinor != null ? v.currentValueMinor : this.invested(v)); },
+    investProfit(v) { return this.investValue(v) - this.invested(v); },
+    investTotals() {
+      const act = this.investments.filter(v => !v.soldDate), sold = this.investments.filter(v => v.soldDate);
+      const sum = (l, f) => l.reduce((s, v) => s + f(v), 0);
+      return { invested: sum(act, v => this.invested(v)), value: sum(act, v => this.investValue(v)),
+        profit: sum(act, v => this.investProfit(v)), realized: sum(sold, v => this.investProfit(v)), active: act.length, sold: sold.length };
+    },
+    investKind(key) { return INVEST_KINDS.find(k => k[0] === key) || INVEST_KINDS[INVEST_KINDS.length - 1]; },
+
+    async saveInvestment(input) {
+      const name = String(input.name || '').trim();
+      if (!name) throw new Error('Please enter a name.');
+      if (name.length > 60) throw new Error('Name is too long (max 60 characters).');
+      const kind = INVEST_KINDS.some(k => k[0] === input.kind) ? input.kind : 'other';
+      const p = U.parseAmount(input.amount); if (!p.ok) throw new Error(p.error);
+      if (!U.isValidDateStr(input.date)) throw new Error('Please choose a valid date.');
+      let currentValueMinor = null;
+      if (String(input.currentValue == null ? '' : input.currentValue).trim() !== '') {
+        const c = U.parseAmount(input.currentValue, { allowZero: true }); if (!c.ok) throw new Error(c.error); currentValueMinor = c.value;
+      }
+      const note = String(input.note || '').trim().slice(0, 500);
+      const now = new Date().toISOString();
+      const old = input.id ? this.investment(input.id) : null;
+      if (input.id && !old) throw new Error('Record not found.');
+      const valueChanged = !old || old.currentValueMinor !== currentValueMinor;
+      const rec = Object.assign(old ? Object.assign({}, old) : { id: U.uid(), contributions: [], soldDate: null, soldMinor: null, createdAt: now },
+        { name, kind, amountMinor: p.value, date: input.date, currentValueMinor, note, updatedAt: now,
+          valueDate: currentValueMinor == null ? null : (valueChanged ? U.today() : old.valueDate) });
+      return this._putInvestment(rec);
+    },
+    async _putInvestment(rec) {
+      await App.storage.put('investments', rec);
+      upsert(this.investments, rec);
+      this.emit('investments');
+      return rec;
+    },
+    async setInvestmentValue(id, valueInput) {
+      const v = this.investment(id); if (!v) throw new Error('Record not found.');
+      const c = U.parseAmount(valueInput, { allowZero: true }); if (!c.ok) throw new Error(c.error);
+      return this._putInvestment(Object.assign({}, v, { currentValueMinor: c.value, valueDate: U.today(), updatedAt: new Date().toISOString() }));
+    },
+    async addContribution(id, amountInput, date) {
+      const v = this.investment(id); if (!v) throw new Error('Record not found.');
+      const p = U.parseAmount(amountInput); if (!p.ok) throw new Error(p.error);
+      if (!U.isValidDateStr(date)) throw new Error('Please choose a valid date.');
+      // A top-up also raises the current value by the same amount (if a value was entered).
+      const patch = { contributions: (v.contributions || []).concat([{ id: U.uid(), date, amountMinor: p.value }]), updatedAt: new Date().toISOString() };
+      if (v.currentValueMinor != null) patch.currentValueMinor = v.currentValueMinor + p.value;
+      return this._putInvestment(Object.assign({}, v, patch));
+    },
+    async removeContribution(id, cid) {
+      const v = this.investment(id); if (!v) return;
+      const c = (v.contributions || []).find(x => x.id === cid); if (!c) return;
+      const patch = { contributions: v.contributions.filter(x => x.id !== cid), updatedAt: new Date().toISOString() };
+      if (v.currentValueMinor != null) patch.currentValueMinor = Math.max(0, v.currentValueMinor - c.amountMinor);
+      return this._putInvestment(Object.assign({}, v, patch));
+    },
+    // Close (sell / withdraw) an investment, or reopen it with sold = null.
+    async sellInvestment(id, sold) {
+      const v = this.investment(id); if (!v) throw new Error('Record not found.');
+      const patch = { updatedAt: new Date().toISOString() };
+      if (!sold) { patch.soldDate = null; patch.soldMinor = null; }
+      else {
+        const p = U.parseAmount(sold.amount, { allowZero: true }); if (!p.ok) throw new Error(p.error);
+        if (!U.isValidDateStr(sold.date)) throw new Error('Please choose a valid date.');
+        if (sold.date < v.date) throw new Error('The sale date cannot be before the start date.');
+        patch.soldDate = sold.date; patch.soldMinor = p.value;
+      }
+      return this._putInvestment(Object.assign({}, v, patch));
+    },
+    async deleteInvestment(id) {
+      await App.storage.remove('investments', id);
+      this.investments = this.investments.filter(v => v.id !== id);
+      this.emit('investments');
+    },
+
+    /* ================= One-time expenses ================= *
+     * OneTime { id, title, kind (ONETIME_KINDS key), amountMinor, date, note, createdAt, updatedAt }
+     * Big, rare purchases (a car, a wedding, a renovation). Kept apart from regular expenses so that
+     * monthly totals, budgets and averages stay realistic.
+     */
+    onetimeItem(id) { return this.onetime.find(o => o.id === id) || null; },
+    onetimeKind(key) { return ONETIME_KINDS.find(k => k[0] === key) || ONETIME_KINDS[ONETIME_KINDS.length - 1]; },
+    async saveOnetime(input) {
+      const title = String(input.title || '').trim();
+      if (!title) throw new Error('Title is required.');
+      if (title.length > 80) throw new Error('Title is too long (max 80 characters).');
+      const kind = ONETIME_KINDS.some(k => k[0] === input.kind) ? input.kind : 'other';
+      const p = U.parseAmount(input.amount); if (!p.ok) throw new Error(p.error);
+      if (!U.isValidDateStr(input.date)) throw new Error('Please choose a valid date.');
+      const note = String(input.note || '').trim().slice(0, 500);
+      const now = new Date().toISOString();
+      const old = input.id ? this.onetimeItem(input.id) : null;
+      if (input.id && !old) throw new Error('Record not found.');
+      const rec = Object.assign(old ? Object.assign({}, old) : { id: U.uid(), createdAt: now },
+        { title, kind, amountMinor: p.value, date: input.date, note, updatedAt: now });
+      await App.storage.put('onetime', rec);
+      upsert(this.onetime, rec);
+      this.emit('onetime');
+      return rec;
+    },
+    async deleteOnetime(id) {
+      await App.storage.remove('onetime', id);
+      this.onetime = this.onetime.filter(o => o.id !== id);
+      this.emit('onetime');
+    },
+
     /* ================= Backup / Restore ================= */
 
     backupObject() {
       return {
         app: 'expense-manager', schemaVersion: SCHEMA_VERSION, exportedAt: new Date().toISOString(),
-        stores: { expenses: this.expenses, categories: this.categories, settings: [this.settings], debts: this.debts }
+        stores: { expenses: this.expenses, categories: this.categories, settings: [this.settings], debts: this.debts,
+          investments: this.investments, onetime: this.onetime }
       };
     },
 
@@ -548,16 +688,21 @@
       const settings = [Object.assign({}, DEFAULT_SETTINGS, (obj.stores.settings || [])[0] || {}, { id: 'app' })];
       const debts = Array.isArray(obj.stores.debts) ? obj.stores.debts : []; // older backups have no debts
       for (const d of debts) if (!d.id || !Number.isSafeInteger(d.amountMinor)) throw new Error('Backup contains an invalid debt record.');
-      await App.storage.replaceAll({ stores: { expenses: exps, categories: cats, settings, debts } });
-      this.expenses = exps; this.categories = cats; this.settings = settings[0]; this.debts = debts;
+      // Older backups have no investments / one-time expenses.
+      const investments = Array.isArray(obj.stores.investments) ? obj.stores.investments : [];
+      for (const v of investments) if (!v.id || !Number.isSafeInteger(v.amountMinor)) throw new Error('Backup contains an invalid investment record.');
+      const onetime = Array.isArray(obj.stores.onetime) ? obj.stores.onetime : [];
+      for (const o of onetime) if (!o.id || !Number.isSafeInteger(o.amountMinor) || !U.isValidDateStr(o.date)) throw new Error('Backup contains an invalid one-time expense.');
+      await App.storage.replaceAll({ stores: { expenses: exps, categories: cats, settings, debts, investments, onetime } });
+      this.expenses = exps; this.categories = cats; this.settings = settings[0]; this.debts = debts; this.investments = investments; this.onetime = onetime;
       this.reindex();
       this.emit('restore');
       return { expenses: exps.length, categories: cats.length };
     },
 
     async clearAll() {
-      await App.storage.replaceAll({ stores: { expenses: [], categories: [], settings: [this.settings], debts: [] } });
-      this.expenses = []; this.categories = []; this.debts = []; this.reindex();
+      await App.storage.replaceAll({ stores: { expenses: [], categories: [], settings: [this.settings], debts: [], investments: [], onetime: [] } });
+      this.expenses = []; this.categories = []; this.debts = []; this.investments = []; this.onetime = []; this.reindex();
       await this.seedDefaultCategories();
       this.emit('restore');
     },

@@ -345,6 +345,38 @@ select:disabled { opacity: .6; }
 .panel-toggles { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 8px; }
 @media (max-width: 640px) { .kpis.three { grid-template-columns: 1fr; } .mini-cards { grid-template-columns: 1fr; gap: 10px; } .debt-list { grid-template-columns: 1fr; } }
 
+/* ============ Investments & one-time expenses ============ */
+.module-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 5px; margin-bottom: 18px; background: var(--card-2); border: 1px solid var(--line); border-radius: 14px; }
+.module-switch a { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 10px 12px; border-radius: 10px; color: var(--muted); text-decoration: none; font-weight: 600; text-align: center; }
+.module-switch a:hover { color: var(--text); }
+.module-switch a.on { background: var(--card); color: var(--accent); box-shadow: var(--shadow); }
+.debt.invest.loss { border-left-color: var(--danger); }
+.inv-lines { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
+.inv-lines b { color: var(--text); font-variant-numeric: tabular-nums; }
+.cat-actions .btn + .btn { margin-left: 6px; }
+.kind-bars { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
+.kind-bars li { display: grid; grid-template-columns: 1fr auto 54px; gap: 4px 10px; align-items: center; font-size: .92rem; }
+.kind-bars li .budget-bar { grid-column: 1 / -1; }
+.kind-bars li b { font-variant-numeric: tabular-nums; }
+.kind-bars li .small { text-align: right; }
+.kind-bars li.clickable { cursor: pointer; border-radius: 8px; padding: 4px 6px; margin: -4px -6px; }
+.kind-bars li.clickable:hover, .kind-bars li.on { background: var(--accent-soft); }
+.ot-note { margin: -8px 0 12px; }
+.ot-list { list-style: none; margin: 0; padding: 0; }
+.ot-list li { display: grid; grid-template-columns: 36px 1fr auto auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.ot-icon { width: 36px; height: 36px; border-radius: 10px; background: var(--accent-soft); display: grid; place-items: center; font-size: 1.1rem; }
+.ot-main { display: flex; flex-direction: column; min-width: 0; }
+.ot-main b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ot-amt { font-variant-numeric: tabular-nums; }
+.ot-act { display: flex; gap: 2px; }
+.ot-total { display: flex; justify-content: space-between; padding: 12px 0 0; border-top: 2px solid var(--line); font-weight: 600; }
+.ot-total b { font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) {
+  .ot-list li { grid-template-columns: 32px 1fr auto; }
+  .ot-act { grid-column: 2 / -1; justify-content: flex-end; margin-top: -6px; }
+  .cat-actions { flex-wrap: wrap; row-gap: 6px; }
+}
+
 /* ============ Quick-add favourites ============ */
 .quick { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; margin: -4px 0 14px; scrollbar-width: none; }
 .quick::-webkit-scrollbar { display: none; }

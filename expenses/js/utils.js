@@ -81,7 +81,8 @@
   U.MAX_AMOUNT_MINOR = 100000000000; // 1,000,000,000.00
 
   // Parses user input like "12", "12.5", "1,234.56", "12,50". Returns { ok, value (minor units), error }.
-  U.parseAmount = function (input) {
+  // opts.allowZero: accept 0 (e.g. an investment that is now worth nothing).
+  U.parseAmount = function (input, opts) {
     let s = String(input == null ? '' : input).trim().replace(/\s/g, '');
     if (!s) return { ok: false, error: 'Amount is required.' };
     // Accept comma as decimal separator when there is no dot ("12,50").
@@ -95,7 +96,7 @@
     const [whole, frac = ''] = s.split('.');
     const minor = Number(whole) * 100 + Number((frac + '00').slice(0, 2));
     if (!Number.isSafeInteger(minor)) return { ok: false, error: 'Amount is too large.' };
-    if (minor <= 0) return { ok: false, error: 'Amount must be greater than zero.' };
+    if (minor <= 0 && !(minor === 0 && opts && opts.allowZero)) return { ok: false, error: 'Amount must be greater than zero.' };
     if (minor > U.MAX_AMOUNT_MINOR) return { ok: false, error: 'Amount is too large.' };
     return { ok: true, value: minor };
   };

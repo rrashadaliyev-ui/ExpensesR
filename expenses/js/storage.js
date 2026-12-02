@@ -23,8 +23,8 @@
   window.App = window.App || {};
 
   const DB_NAME = 'expense-manager';
-  const DB_VERSION = 2;
-  const STORES = ['expenses', 'categories', 'settings', 'debts'];
+  const DB_VERSION = 3;
+  const STORES = ['expenses', 'categories', 'settings', 'debts', 'investments', 'onetime'];
 
   function promisify(request) {
     return new Promise((resolve, reject) => {
@@ -53,6 +53,11 @@
           }
           // Version 2: money lent / borrowed
           if (e.oldVersion < 2) db.createObjectStore('debts', { keyPath: 'id' });
+          // Version 3: investments and one-time (big, rare) expenses
+          if (e.oldVersion < 3) {
+            db.createObjectStore('investments', { keyPath: 'id' });
+            db.createObjectStore('onetime', { keyPath: 'id' });
+          }
         };
         req.onsuccess = () => {
           this.db = req.result;
