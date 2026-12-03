@@ -548,9 +548,13 @@
       return before;
     },
 
+    // Remove a month from budget & savings completely: its own budget, the "every month" budget for it,
+    // and money moved into it from savings (otherwise the row stays). Returns the old values for Undo.
     async removeBudgetMonth(month) {
-      const before = { monthlyBudgets: Object.assign({}, this.settings.monthlyBudgets || {}), noBudgetMonths: (this.settings.noBudgetMonths || []).slice() };
+      const before = { monthlyBudgets: Object.assign({}, this.settings.monthlyBudgets || {}), noBudgetMonths: (this.settings.noBudgetMonths || []).slice(),
+        savingsTransfers: (this.settings.savingsTransfers || []).slice() };
       await this.setBudget(month, '', 'month');
+      if (before.savingsTransfers.some(t => t.month === month)) await this.saveSettings({ savingsTransfers: before.savingsTransfers.filter(t => t.month !== month) });
       return before;
     },
 
@@ -830,7 +834,10 @@
       return { expenses: exps.length, categories: cats.length };
     },
 
+    // Deletes all records AND the budget data kept in settings (budgets, savings transfers, favourites).
+    // Preferences (language, theme, currency, week start, hidden boxes/sections) are kept.
     async clearAll() {
+      this.settings = Object.assign({}, this.settings, { monthlyBudgets: {}, defaultBudget: null, defaultBudgetFrom: null, noBudgetMonths: [], savingsTransfers: [], favourites: [] });
       await App.storage.replaceAll({ stores: { expenses: [], categories: [], settings: [this.settings], debts: [], investments: [], onetime: [] } });
       this.expenses = []; this.categories = []; this.debts = []; this.investments = []; this.onetime = []; this.reindex();
       await this.seedDefaultCategories();

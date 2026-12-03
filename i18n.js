@@ -221,6 +221,9 @@
     '+ Add on this day': '+ Bu günə əlavə et', 'Filters': 'Filtrlər', 'Please enter a valid amount.': 'Düzgün məbləğ daxil edin.',
     // Loans from the budget, savings → budget transfers
     'Empty = category name': 'Boş qalsa, kateqoriya adı yazılır',
+    'Delete every expense, category, loan, investment, budget and saving and start again with the default categories.': 'Bütün xərcləri, kateqoriyaları, borcları, investisiyaları, büdcə və qənaəti silin və standart kateqoriyalarla yenidən başlayın.',
+    'Budget & savings months': 'Büdcə və qənaət ayları',
+    'Budgets, savings transfers and favourites are deleted too. Language, theme and currency are kept, and the default categories are created again.': 'Büdcələr, qənaət köçürmələri və seçilmişlər də silinir. Dil, görünüş və valyuta saxlanılır, standart kateqoriyalar yenidən yaradılır.',
     'Deduct from budget': 'Büdcədən çıxılsın', 'Don’t deduct from budget': 'Büdcədən çıxılmasın',
     'The amount counts as spent in this month’s budget. Repayments go back to the budget.': 'Məbləğ bu ayın büdcəsindən xərclənmiş sayılır. Geri qaytarılan pul büdcəyə qayıdır.',
     'The budget is not affected (e.g. money from savings).': 'Büdcəyə təsir etmir (məsələn, qənaətdən verilən pul).',

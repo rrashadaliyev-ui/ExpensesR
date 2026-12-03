@@ -42,7 +42,7 @@
       '<section class="card"><h2>Sample data</h2><p class="muted">Add about 120 days of realistic sample expenses to explore the dashboard and reports. They are marked “Sample data” and can be removed in one click.</p>' +
       '<div class="btn-row"><button class="btn ghost" data-sample>Add sample data</button><button class="btn ghost" data-unsample' + (sampleCount ? '' : ' disabled') + '>Remove sample data (' + sampleCount + ')</button></div></section>' +
 
-      '<section class="card danger-zone"><h2>Danger zone</h2><p class="muted">Delete every expense, category, loan and investment and start again with the default categories.</p>' +
+      '<section class="card danger-zone"><h2>Danger zone</h2><p class="muted">Delete every expense, category, loan, investment, budget and saving and start again with the default categories.</p>' +
       '<button class="btn danger" data-clear>Delete all data…</button></section>' +
       '<p class="muted small center">Expense Manager · data schema v' + (s.schemaVersion || 1) + '</p>';
 
@@ -146,8 +146,9 @@
       '<li><span>Categories</span><b>' + D.categories.length + '</b></li>' +
       '<li><span>Borrowed & Lent</span><b>' + (D.debts || []).length + '</b></li>' +
       '<li><span>Investments</span><b>' + (D.investments || []).length + '</b></li>' +
-      '<li><span>One-time expenses</span><b>' + (D.onetime || []).length + '</b></li></ul>' +
-      '<p class="muted small">Settings are kept, and the default categories are created again.</p>' +
+      '<li><span>One-time expenses</span><b>' + (D.onetime || []).length + '</b></li>' +
+      '<li><span>Budget & savings months</span><b>' + D.savingsRows().length + '</b></li></ul>' +
+      '<p class="muted small">Budgets, savings transfers and favourites are deleted too. Language, theme and currency are kept, and the default categories are created again.</p>' +
       '<div class="delete-step"><b>Step 1 – Download a backup (recommended)</b>' +
       '<div class="btn-row"><button type="button" class="btn ghost" data-dl>Download backup (.json)</button><span class="muted small" data-dl-done hidden>✓ Backup downloaded</span></div></div>' +
       '<div class="delete-step"><label for="del-word"><b>Step 2 – Confirm</b></label>' +
